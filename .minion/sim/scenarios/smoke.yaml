@@ -1,0 +1,12 @@
+name: alarm turns on when hot and off when cool
+steps:
+  - expect_serial: "^ready"
+  - set_adc: {pin: 34, millivolts: 750}
+  - expect_serial: "^temp_dC=2[345]\\d "
+  - expect_gpio: {pin: 2, state: 0}
+  - set_adc: {pin: 34, millivolts: 830}
+  - expect_serial: "^temp_dC=3[1-5]\\d "
+  - expect_gpio: {pin: 2, state: 1}
+  - set_adc: {pin: 34, millivolts: 750}
+  - expect_serial: "^temp_dC=2[345]\\d "
+  - expect_gpio: {pin: 2, state: 0}

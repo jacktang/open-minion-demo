@@ -1,0 +1,60 @@
+# Runs agent-written code. Keep it free of secrets and write permissions.
+name: minion-verify
+on:
+  push:
+    branches: [main, "minion/**"]
+permissions:
+  contents: read
+concurrency:
+  group: minion-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  VELXIO_IMAGE: ghcr.io/davidmonterocrespo24/velxio:master
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml==6.0.3 websockets==15.0.1
+      - name: format
+        run: |
+          for f in firmware/*.ino firmware/*.h tests/unit/*.cpp; do
+            clang-format --style=file:.minion/clang-format --assume-filename=x.cpp < "$f" \
+              | diff -u "$f" -
+          done
+      - name: unit
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p build
+          for f in tests/unit/*.cpp; do
+            g++ -std=c++17 -Wall -Werror -Ifirmware "$f" -o build/unit && build/unit
+          done
+      - name: start simulator
+        if: ${{ !cancelled() }}
+        run: |
+          time docker pull -q "$VELXIO_IMAGE"
+          docker image inspect "$VELXIO_IMAGE" --format '{{index .RepoDigests 0}} {{.Size}}'
+          # Only the backend: the image's own entrypoint first downloads AVR and RP2040 cores.
+          docker run -d --name velxio -p 127.0.0.1:3080:8001 \
+            -e SECRET_KEY=ci-only -e DATA_DIR=/app/data \
+            -e DATABASE_URL=sqlite+aiosqlite:////app/data/velxio.db \
+            --entrypoint bash "$VELXIO_IMAGE" -c \
+            '. /opt/esp-idf/export.sh && cd /app && exec uvicorn app.main:app --host 0.0.0.0 --port 8001'
+          curl -sf --retry 60 --retry-delay 2 --retry-all-errors http://127.0.0.1:3080/health
+      - name: build
+        id: build
+        if: ${{ !cancelled() }}
+        run: python .minion/sim/run.py build
+      - name: sim
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 10
+        run: python .minion/sim/run.py sim
+      - name: simulator log
+        if: failure()
+        run: docker logs --tail 40 velxio || true
