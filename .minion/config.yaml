@@ -4,5 +4,5 @@ verify:
   required_steps: [format, unit, build, sim]
 limits:
   max_cost_usd: 5
-  max_minutes: 90
+  max_minutes: 45
   max_repairs: 2
