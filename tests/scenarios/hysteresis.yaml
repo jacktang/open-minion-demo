@@ -1,0 +1,19 @@
+name: alarm keeps its state between 28 and 30 degrees
+steps:
+  - expect_serial: "^ready"
+  # 33 C is above 30 C, so the alarm turns on.
+  - set_adc: {pin: 34, millivolts: 830}
+  - expect_serial: "^temp_dC=3[1-5]\\d "
+  - expect_gpio: {pin: 2, state: 1}
+  # 29 C sits between the two thresholds: the alarm stays on instead of flickering off.
+  - set_adc: {pin: 34, millivolts: 790}
+  - expect_serial: "^temp_dC=2[89]\\d "
+  - expect_gpio_stays: {pin: 2, state: 1, for_lines: 4}
+  # 25 C is below 28 C, so the alarm turns off.
+  - set_adc: {pin: 34, millivolts: 750}
+  - expect_serial: "^temp_dC=2[345]\\d "
+  - expect_gpio: {pin: 2, state: 0}
+  # Back at 29 C with the alarm off: the band keeps it off rather than flickering on.
+  - set_adc: {pin: 34, millivolts: 790}
+  - expect_serial: "^temp_dC=2[89]\\d "
+  - expect_gpio_stays: {pin: 2, state: 0, for_lines: 4}
