@@ -9,7 +9,8 @@ concurrency:
   group: minion-${{ github.ref }}
   cancel-in-progress: true
 env:
-  VELXIO_IMAGE: ghcr.io/davidmonterocrespo24/velxio:master
+  # Velxio `master` as of 2026-12-27, pinned so that it cannot change under us.
+  VELXIO_IMAGE: ghcr.io/davidmonterocrespo24/velxio@sha256:7d68094134b72641b340be6fdb2253470efddbea671497294109df00a0ed44db
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -35,15 +36,25 @@ jobs:
           for f in tests/unit/*.cpp; do
             g++ -std=c++17 -Wall -Werror -Ifirmware "$f" -o build/unit && build/unit
           done
+      - name: compile cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache@v5
+        with:
+          path: .velxio-cache
+          key: velxio-7d680941-${{ hashFiles('firmware/**') }}
+          restore-keys: velxio-7d680941-
       - name: start simulator
         if: ${{ !cancelled() }}
         run: |
           time docker pull -q "$VELXIO_IMAGE"
-          docker image inspect "$VELXIO_IMAGE" --format '{{index .RepoDigests 0}} {{.Size}}'
+          mkdir -p .velxio-cache/ccache .velxio-cache/build
           # Only the backend: the image's own entrypoint first downloads AVR and RP2040 cores.
           docker run -d --name velxio -p 127.0.0.1:3080:8001 \
             -e SECRET_KEY=ci-only -e DATA_DIR=/app/data \
             -e DATABASE_URL=sqlite+aiosqlite:////app/data/velxio.db \
+            -e VELXIO_PERSISTENT_BUILD_DIR=1 \
+            -v "$PWD/.velxio-cache/ccache:/var/cache/ccache" \
+            -v "$PWD/.velxio-cache/build:/var/lib/velxio-build" \
             --entrypoint bash "$VELXIO_IMAGE" -c \
             '. /opt/esp-idf/export.sh && cd /app && exec uvicorn app.main:app --host 0.0.0.0 --port 8001'
           curl -sf --retry 60 --retry-delay 2 --retry-all-errors http://127.0.0.1:3080/health
@@ -55,6 +66,9 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 10
         run: python .minion/sim/run.py sim
+      - name: make the cache readable
+        if: ${{ !cancelled() }}
+        run: sudo chmod -R a+rwX .velxio-cache
       - name: simulator log
         if: failure()
         run: docker logs --tail 40 velxio || true

@@ -1,7 +1,7 @@
 """Builds the sketch with Velxio and runs scenarios on its simulated ESP32.
 
-    python .minion/sim/run.py build    compile firmware/ into build/firmware.b64
-    python .minion/sim/run.py sim      run every scenario against that build
+python .minion/sim/run.py build    compile firmware/ into build/firmware.b64
+python .minion/sim/run.py sim      run every scenario against that build
 """
 
 import asyncio
@@ -75,6 +75,11 @@ class Board:
         self.changes: list[str] = []
         self.partial = ""
         self.cursor = 0
+
+    def history(self, scenario: dict) -> list[str]:
+        """Changes of the pins the scenario looks at; boot toggles many others."""
+        pins = {a["pin"] for s in scenario["steps"] for k, a in s.items() if "gpio" in k}
+        return [c for c in self.changes if int(c[4 : c.index("=")]) in pins][-20:]
 
     async def pump(self, deadline: float) -> bool:
         """Handles one event. False when the deadline passed first."""
@@ -156,16 +161,16 @@ async def run_scenario(path: Path, firmware: str) -> None:
 
         board = Board(send, receive)
         await send("start_esp32", {"board": "esp32", "firmware_b64": firmware, "sensors": []})
-        number = 0
         try:
             for number, step in enumerate(scenario["steps"], 1):
-                await board.step(step)
-        except Failed as failure:
-            raise Failed(
-                f"{path.relative_to(ROOT)} step {number} {scenario['steps'][number - 1]}:"
-                f" {failure}\npin changes: {board.changes[-20:]}\nlast serial lines:\n"
-                + "\n".join(board.lines[-20:])
-            ) from None
+                try:
+                    await board.step(step)
+                except Failed as failure:
+                    raise Failed(
+                        f"{path.relative_to(ROOT)} step {number} {step}: {failure}\n"
+                        f"pin changes: {board.history(scenario)}\nlast serial lines:\n"
+                        + "\n".join(board.lines[-20:])
+                    ) from None
         finally:
             await send("stop_esp32", {})
 
