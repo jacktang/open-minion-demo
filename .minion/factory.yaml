@@ -1,0 +1,25 @@
+version: 1
+
+# Models this repository uses. Keys stay in the worker's .env.
+models:
+  flash:
+    api: openai                   # openai (also DeepSeek and compatible servers) | anthropic
+    model: deepseek-flash
+    base_url: https://api.deepseek.com
+    key_env: DEEPSEEK_API_KEY
+
+agents:
+  default:     {model: flash}
+  code:        {skills: [add-a-simulator-scenario]}
+  test:        {enabled: false, skills: [add-a-simulator-scenario]}
+  review:      {enabled: false, fix: [high, medium]}
+
+verify:
+  provider: github-actions
+  workflow: minion-verify.yml
+  required_steps: [format, unit, build, sim]
+
+limits:
+  max_cost_usd: 5
+  max_minutes: 45
+  max_repairs: 2

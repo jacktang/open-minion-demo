@@ -1,8 +1,0 @@
-version: 1
-verify:
-  workflow: minion-verify.yml
-  required_steps: [format, unit, build, sim]
-limits:
-  max_cost_usd: 5
-  max_minutes: 45
-  max_repairs: 2
