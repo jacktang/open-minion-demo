@@ -1,4 +1,5 @@
 ---
+name: add-a-simulator-scenario
 description: When the board's behaviour changes and the simulator should check it
 ---
 # Adding a simulator scenario
