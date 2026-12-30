@@ -18,8 +18,24 @@ verify:
   provider: github-actions
   workflow: minion-verify.yml
   required_steps: [format, unit, build, sim]
+  # The inner loop: run in Docker on the worker before the first push. Build the image first,
+  # as `.minion/verify.Dockerfile` says. The compile and the simulator stay in CI.
+  local:
+    image: open-minion-demo-verify
+    steps:
+      format: |
+        status=0
+        for f in firmware/*.ino firmware/*.h tests/unit/*.cpp; do
+          clang-format --style=file:.minion/clang-format --assume-filename=x.cpp < "$f" \
+            | diff -u "$f" - || status=1
+        done
+        exit $status
+      unit: |
+        for f in tests/unit/*.cpp; do
+          g++ -std=c++17 -Wall -Werror -Ifirmware "$f" -o /tmp/unit && /tmp/unit || exit 1
+        done
 
 limits:
   max_cost_usd: 5
   max_minutes: 45
-  max_repairs: 2
+  auto_fix_rounds: 2
