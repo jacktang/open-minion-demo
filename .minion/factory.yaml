@@ -1,4 +1,4 @@
-version: 1
+version: 2
 
 # Models this repository uses. Keys stay in the worker's .env.
 models:
@@ -12,16 +12,14 @@ agents:
   default:     {model: flash}
   code:        {skills: [add-a-simulator-scenario]}
   test:        {enabled: false, skills: [add-a-simulator-scenario]}
-  review:      {enabled: false, fix: [high, medium]}
 
-verify:
-  provider: github-actions
-  workflow: minion-verify.yml
-  required_steps: [format, unit, build, sim]
-  # The inner loop: run in Docker on the worker before the first push. Build the image first,
-  # as `.minion/verify.Dockerfile` says. The compile and the simulator stay in CI.
-  local:
+# Every change goes through these, in this order. `agents` says who; `loops` says when.
+loops:
+  # Run in Docker on the worker before the first push. Build the image first, as
+  # `.minion/verify.Dockerfile` says. The compile and the simulator stay in CI.
+  inner:
     image: open-minion-demo-verify
+    auto_fix_rounds: 2
     steps:
       format: |
         status=0
@@ -34,8 +32,14 @@ verify:
         for f in tests/unit/*.cpp; do
           g++ -std=c++17 -Wall -Werror -Ifirmware "$f" -o /tmp/unit && /tmp/unit || exit 1
         done
+  pr:                             # CI on the pushed commit: the result that counts
+    provider: github-actions
+    workflow: minion-verify.yml
+    required_steps: [format, unit, build, sim]
+    auto_fix_rounds: 2
+  review:                         # the review agent, on the passing commit
+    fix: [high, medium]
 
 limits:
   max_cost_usd: 5
   max_minutes: 45
-  auto_fix_rounds: 2
