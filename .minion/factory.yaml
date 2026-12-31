@@ -20,6 +20,7 @@ loops:
   inner:
     image: open-minion-demo-verify
     auto_fix_rounds: 2
+    max_minutes: 15               # then push anyway
     steps:
       format: |
         status=0
@@ -37,9 +38,15 @@ loops:
     workflow: minion-verify.yml
     steps: [format, unit, build, sim]
     auto_fix_rounds: 2
+    max_minutes: 45               # then the task is blocked
   review:                         # the review agent, on the passing commit
     fix: [high, medium]
+    max_minutes: 15               # then the findings are left for a person
+
+budget:                           # model cost
+  task_usd: 5                     # one run
+  issue_usd: 10                   # every run for one issue, `address` included
+  # month_usd: 100                # the whole repository; not built yet
 
 limits:
-  max_cost_usd: 5
-  max_minutes: 45
+  max_minutes: 90                 # the whole task, planning and coding included
