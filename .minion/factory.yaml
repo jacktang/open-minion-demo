@@ -35,7 +35,7 @@ loops:
   pr:                             # CI on the pushed commit: the result that counts
     provider: github-actions
     workflow: minion-verify.yml
-    required_steps: [format, unit, build, sim]
+    steps: [format, unit, build, sim]
     auto_fix_rounds: 2
   review:                         # the review agent, on the passing commit
     fix: [high, medium]
