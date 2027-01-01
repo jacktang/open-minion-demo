@@ -7,7 +7,8 @@ permissions:
   contents: read
 concurrency:
   group: minion-${{ github.ref }}
-  cancel-in-progress: true
+  # Not on main: the next merge must not cancel the check of this one.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 env:
   # Velxio `master` as of 2026-12-27, pinned so that it cannot change under us.
   VELXIO_IMAGE: ghcr.io/davidmonterocrespo24/velxio@sha256:7d68094134b72641b340be6fdb2253470efddbea671497294109df00a0ed44db
