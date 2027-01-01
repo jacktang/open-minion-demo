@@ -3,65 +3,69 @@
 #include "alarm.h"
 
 int main() {
-  assert(!nextAlarm(false, 250));
-  assert(nextAlarm(false, 330));
+  // Above 30.0 C the alarm turns on from any level.
+  assert(nextLevel(Level::kNormal, 330) == Level::kAlarm);
+  assert(nextLevel(Level::kWarning, 330) == Level::kAlarm);
+  assert(nextLevel(Level::kAlarm, 330) == Level::kAlarm);
 
-  // Above 30.0 C the alarm turns on, below 28.0 C it turns off.
-  assert(nextAlarm(false, 301));
-  assert(nextAlarm(true, 301));
-  assert(!nextAlarm(false, 279));
-  assert(!nextAlarm(true, 279));
+  // Below 28.0 C the alarm clears; from 26.0 C up it clears into the warning.
+  assert(nextLevel(Level::kAlarm, 301) == Level::kAlarm);
+  assert(nextLevel(Level::kAlarm, 279) == Level::kWarning);
+  assert(nextLevel(Level::kAlarm, 259) == Level::kNormal);
 
-  // Inside the 28.0-30.0 C band the current state is kept, thresholds included.
+  // Inside the 28.0-30.0 C band a running alarm stays on and no alarm turns on.
   for (int deciC = 280; deciC <= 300; ++deciC) {
-    assert(!nextAlarm(false, deciC));
-    assert(nextAlarm(true, deciC));
+    assert(nextLevel(Level::kAlarm, deciC) == Level::kAlarm);
+    assert(nextLevel(Level::kNormal, deciC) == Level::kWarning);
+    assert(nextLevel(Level::kWarning, deciC) == Level::kWarning);
   }
 
-  // A reading hovering around 30 C must not turn a running alarm off.
+  // A reading hovering around 30 C must not clear a running alarm.
   const int wobble[] = {299, 290, 301, 295, 300, 285};
-  bool on = nextAlarm(false, 330);
-  assert(on);
+  Level level = nextLevel(Level::kNormal, 330);
+  assert(level == Level::kAlarm);
   for (int deciC : wobble) {
-    on = nextAlarm(on, deciC);
-    assert(on);
+    level = nextLevel(level, deciC);
+    assert(level == Level::kAlarm);
   }
 
-  // Only a reading below 28.0 C turns it off, and the band then keeps it off.
-  on = nextAlarm(on, 275);
-  assert(!on);
-  assert(!nextAlarm(on, 299));
-  assert(!nextAlarm(on, 280));
-
-  // The alarm follows the filtered median, not a single reading.
-  Alarm alarm;
+  // The monitor follows the filtered median, not a single reading.
+  TemperatureMonitor monitor;
   for (int i = 0; i < 5; ++i) {
-    assert(alarm.update(250) == 250);
+    assert(monitor.update(250) == 250);
   }
-  assert(!alarm.on());
-  assert(alarm.update(330) == 250);
-  assert(!alarm.on());
-  assert(alarm.update(330) == 250);
-  assert(!alarm.on());
+  assert(monitor.level() == Level::kNormal);
+  assert(monitor.update(330) == 250);
+  assert(monitor.level() == Level::kNormal);
+  assert(monitor.update(330) == 250);
+  assert(monitor.level() == Level::kNormal);
   // Three hot readings out of five move the median above 30.0 C.
-  assert(alarm.update(330) == 330);
-  assert(alarm.on());
+  assert(monitor.update(330) == 330);
+  assert(monitor.level() == Level::kAlarm);
 
   // The 28.0-30.0 C band keeps a running alarm on the filtered value.
-  assert(alarm.update(290) == 330);
-  assert(alarm.on());
-  assert(alarm.update(290) == 330);
-  assert(alarm.on());
-  assert(alarm.update(290) == 290);
-  assert(alarm.on());
+  assert(monitor.update(290) == 330);
+  assert(monitor.level() == Level::kAlarm);
+  assert(monitor.update(290) == 330);
+  assert(monitor.level() == Level::kAlarm);
+  assert(monitor.update(290) == 290);
+  assert(monitor.level() == Level::kAlarm);
 
-  // The alarm turns off only once the filtered median falls below 28.0 C.
-  assert(alarm.update(279) == 290);
-  assert(alarm.on());
-  assert(alarm.update(279) == 290);
-  assert(alarm.on());
-  assert(alarm.update(279) == 279);
-  assert(!alarm.on());
+  // The alarm clears to the warning once the filtered median falls below 28.0 C.
+  assert(monitor.update(279) == 290);
+  assert(monitor.level() == Level::kAlarm);
+  assert(monitor.update(279) == 290);
+  assert(monitor.level() == Level::kAlarm);
+  assert(monitor.update(279) == 279);
+  assert(monitor.level() == Level::kWarning);
+
+  // The warning clears once the filtered median falls below 26.0 C.
+  assert(monitor.update(250) == 279);
+  assert(monitor.level() == Level::kWarning);
+  assert(monitor.update(250) == 279);
+  assert(monitor.level() == Level::kWarning);
+  assert(monitor.update(250) == 250);
+  assert(monitor.level() == Level::kNormal);
 
   return 0;
 }
