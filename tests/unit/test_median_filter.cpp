@@ -54,7 +54,7 @@ int main() {
   MedianFilter rolling;
   assert(rolling.add(100) == 100);
   assert(rolling.add(200) == 200);
-  assert(rolling.add(300) == 300);
+  assert(rolling.add(300) == 200);
   assert(rolling.add(400) == 300);
   assert(rolling.add(500) == 300);
   assert(rolling.add(600) == 400);
