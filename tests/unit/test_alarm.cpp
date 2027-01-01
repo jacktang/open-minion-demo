@@ -33,5 +33,35 @@ int main() {
   assert(!nextAlarm(on, 299));
   assert(!nextAlarm(on, 280));
 
+  // The alarm follows the filtered median, not a single reading.
+  Alarm alarm;
+  for (int i = 0; i < 5; ++i) {
+    assert(alarm.update(250) == 250);
+  }
+  assert(!alarm.on());
+  assert(alarm.update(330) == 250);
+  assert(!alarm.on());
+  assert(alarm.update(330) == 250);
+  assert(!alarm.on());
+  // Three hot readings out of five move the median above 30.0 C.
+  assert(alarm.update(330) == 330);
+  assert(alarm.on());
+
+  // The 28.0-30.0 C band keeps a running alarm on the filtered value.
+  assert(alarm.update(290) == 330);
+  assert(alarm.on());
+  assert(alarm.update(290) == 330);
+  assert(alarm.on());
+  assert(alarm.update(290) == 290);
+  assert(alarm.on());
+
+  // The alarm turns off only once the filtered median falls below 28.0 C.
+  assert(alarm.update(279) == 290);
+  assert(alarm.on());
+  assert(alarm.update(279) == 290);
+  assert(alarm.on());
+  assert(alarm.update(279) == 279);
+  assert(!alarm.on());
+
   return 0;
 }
