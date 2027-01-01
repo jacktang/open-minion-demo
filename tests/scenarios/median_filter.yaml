@@ -1,0 +1,17 @@
+name: alarm follows the median of the last five readings
+steps:
+  - expect_serial: "^ready"
+  # 25 C for several readings so the five-reading window is full and cool.
+  - set_adc: {pin: 34, millivolts: 750}
+  - expect_serial: "^temp_dC=2[345]\\d alarm=0"
+  - expect_gpio_stays: {pin: 2, state: 0, for_lines: 5}
+  # Jump to 33 C: the median stays cool until three hot readings arrive.
+  - set_adc: {pin: 34, millivolts: 830}
+  - expect_serial: "^temp_dC=2[345]\\d alarm=0"
+  - expect_serial: "^temp_dC=3[1-5]\\d alarm=1"
+  - expect_gpio: {pin: 2, state: 1}
+  # Back to 25 C: the median stays hot until three cool readings arrive.
+  - set_adc: {pin: 34, millivolts: 750}
+  - expect_serial: "^temp_dC=3[1-5]\\d alarm=1"
+  - expect_serial: "^temp_dC=2[345]\\d alarm=0"
+  - expect_gpio: {pin: 2, state: 0}
