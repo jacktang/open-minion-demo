@@ -1,0 +1,33 @@
+name: warning LED turns on before the alarm and off after it
+steps:
+  - expect_serial: "^ready"
+  # 25 C is below every threshold: normal, both LEDs off.
+  - set_adc: {pin: 34, millivolts: 750}
+  - expect_serial: "^temp_dC=2[345]\\d "
+  - expect_serial: "^temp_dC=\\d+ alarm=0 level=normal$"
+  - expect_gpio_stays: {pin: 2, state: 0, for_lines: 4}
+  - expect_gpio_stays: {pin: 4, state: 0, for_lines: 4}
+  # 29 C is above the warning threshold and below the alarm: warning on, alarm off.
+  - set_adc: {pin: 34, millivolts: 790}
+  - expect_serial: "^temp_dC=2[89]\\d "
+  - expect_serial: "^temp_dC=\\d+ alarm=0 level=warning$"
+  - expect_gpio: {pin: 4, state: 1}
+  - expect_gpio_stays: {pin: 2, state: 0, for_lines: 4}
+  # 33 C is above the alarm threshold: alarm on and the warning LED off.
+  - set_adc: {pin: 34, millivolts: 830}
+  - expect_serial: "^temp_dC=3[1-5]\\d "
+  - expect_serial: "^temp_dC=\\d+ alarm=1 level=alarm$"
+  - expect_gpio: {pin: 2, state: 1}
+  - expect_gpio: {pin: 4, state: 0}
+  # 27 C clears the alarm while still at or above 26 C: warning on, alarm off.
+  - set_adc: {pin: 34, millivolts: 770}
+  - expect_serial: "^temp_dC=2[67]\\d "
+  - expect_serial: "^temp_dC=\\d+ alarm=0 level=warning$"
+  - expect_gpio: {pin: 4, state: 1}
+  - expect_gpio_stays: {pin: 2, state: 0, for_lines: 4}
+  # 25 C is below the warning-off threshold: both LEDs off.
+  - set_adc: {pin: 34, millivolts: 750}
+  - expect_serial: "^temp_dC=2[345]\\d "
+  - expect_serial: "^temp_dC=\\d+ alarm=0 level=normal$"
+  - expect_gpio: {pin: 2, state: 0}
+  - expect_gpio: {pin: 4, state: 0}

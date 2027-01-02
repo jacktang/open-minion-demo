@@ -1,16 +1,42 @@
 #pragma once
 
+// The monitor is in exactly one of these states.
+enum class Level { kNormal, kWarning, kAlarm };
+
 // Temperatures are in tenths of a degree Celsius.
-// Returns whether the alarm should be on after this reading.
-// Hysteresis: on above 30.0 C, off below 28.0 C, otherwise keep the current state.
-inline bool nextAlarm(bool on, int deciC) {
+// Returns the level after this reading.
+// Alarm: on above 30.0 C, off below 28.0 C, otherwise keep it.
+// Warning: on above 27.0 C, off below 26.0 C, otherwise keep it.
+inline Level nextLevel(Level level, int deciC) {
   if (deciC > 300) {
-    return true;
+    return Level::kAlarm;
   }
-  if (deciC < 280) {
-    return false;
+  if (level == Level::kAlarm) {
+    if (deciC < 280) {
+      // The alarm clears; the warning stays on from 26.0 C upwards.
+      return deciC >= 260 ? Level::kWarning : Level::kNormal;
+    }
+    return Level::kAlarm;
   }
-  return on;
+  if (deciC < 260) {
+    return Level::kNormal;
+  }
+  if (deciC > 270) {
+    return Level::kWarning;
+  }
+  return level;
+}
+
+inline const char* levelName(Level level) {
+  switch (level) {
+    case Level::kNormal:
+      return "normal";
+    case Level::kWarning:
+      return "warning";
+    case Level::kAlarm:
+      return "alarm";
+  }
+  return "normal";
 }
 
 // Median of the last five readings; with an even count, the higher middle value.
@@ -50,19 +76,19 @@ class MedianFilter {
   int count_ = 0;
 };
 
-// Filters raw readings and applies the alarm hysteresis to the filtered value.
-class Alarm {
+// Filters raw readings and applies the level transitions to the filtered value.
+class TemperatureMonitor {
  public:
   // Adds a raw reading and returns the filtered (median) reading.
   int update(int rawDeciC) {
     int filtered = filter_.add(rawDeciC);
-    on_ = nextAlarm(on_, filtered);
+    level_ = nextLevel(level_, filtered);
     return filtered;
   }
 
-  bool on() const { return on_; }
+  Level level() const { return level_; }
 
  private:
   MedianFilter filter_;
-  bool on_ = false;
+  Level level_ = Level::kNormal;
 };
